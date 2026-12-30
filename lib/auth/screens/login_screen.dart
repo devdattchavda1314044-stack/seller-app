@@ -1,18 +1,16 @@
 import 'package:flutter/material.dart';
 import '../../core/theme/app_colors.dart';
 import '../widgets/product_marquee.dart';
+import '../widgets/become_member_sheet.dart';
 import '../widgets/login_form.dart';
+import '../widgets/privacy_policy_sheet.dart';
 
 /// A subtle scale animation wrapper for premium button interactions.
 class AnimatedScaleButton extends StatefulWidget {
   final Widget child;
   final VoidCallback? onPressed;
 
-  const AnimatedScaleButton({
-    super.key,
-    required this.child,
-    this.onPressed,
-  });
+  const AnimatedScaleButton({super.key, required this.child, this.onPressed});
 
   @override
   State<AnimatedScaleButton> createState() => _AnimatedScaleButtonState();
@@ -31,9 +29,10 @@ class _AnimatedScaleButtonState extends State<AnimatedScaleButton>
       duration: const Duration(milliseconds: 120),
       reverseDuration: const Duration(milliseconds: 150),
     );
-    _scaleAnimation = Tween<double>(begin: 1.0, end: 0.97).animate(
-      CurvedAnimation(parent: _controller, curve: Curves.easeInOut),
-    );
+    _scaleAnimation = Tween<double>(
+      begin: 1.0,
+      end: 0.97,
+    ).animate(CurvedAnimation(parent: _controller, curve: Curves.easeInOut));
   }
 
   @override
@@ -66,10 +65,7 @@ class _AnimatedScaleButtonState extends State<AnimatedScaleButton>
       onTapUp: _handleTapUp,
       onTapCancel: _handleTapCancel,
       behavior: HitTestBehavior.opaque,
-      child: ScaleTransition(
-        scale: _scaleAnimation,
-        child: widget.child,
-      ),
+      child: ScaleTransition(scale: _scaleAnimation, child: widget.child),
     );
   }
 }
@@ -122,11 +118,11 @@ class LoginScreen extends StatelessWidget {
                       'Login for your Family Members.',
                       textAlign: TextAlign.center,
                       style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                            color: AppColors.primaryText,
-                            fontWeight: FontWeight.w600,
-                            fontSize: 18,
-                            letterSpacing: -0.2,
-                          ),
+                        color: AppColors.primaryText,
+                        fontWeight: FontWeight.w600,
+                        fontSize: 18,
+                        letterSpacing: -0.2,
+                      ),
                     ),
                     const SizedBox(height: 4),
 
@@ -135,10 +131,10 @@ class LoginScreen extends StatelessWidget {
                       'Shop, Services & Startup',
                       textAlign: TextAlign.center,
                       style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                            color: AppColors.secondaryText,
-                            fontWeight: FontWeight.w400,
-                            fontSize: 14,
-                          ),
+                        color: AppColors.secondaryText,
+                        fontWeight: FontWeight.w400,
+                        fontSize: 14,
+                      ),
                     ),
                     const SizedBox(height: 32),
 
@@ -151,15 +147,14 @@ class LoginScreen extends StatelessWidget {
                     Row(
                       children: [
                         const Expanded(
-                          child: Divider(
-                            color: Color(0xFFE5E7EB),
-                          ),
+                          child: Divider(color: Color(0xFFE5E7EB)),
                         ),
                         Padding(
                           padding: const EdgeInsets.symmetric(horizontal: 16.0),
                           child: Text(
                             'OR',
-                            style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                            style: Theme.of(context).textTheme.bodySmall
+                                ?.copyWith(
                                   fontWeight: FontWeight.w500,
                                   color: const Color(0xFF9CA3AF),
                                   letterSpacing: 0.5,
@@ -167,33 +162,29 @@ class LoginScreen extends StatelessWidget {
                           ),
                         ),
                         const Expanded(
-                          child: Divider(
-                            color: Color(0xFFE5E7EB),
-                          ),
+                          child: Divider(color: Color(0xFFE5E7EB)),
                         ),
                       ],
                     ),
 
                     const SizedBox(height: 24),
 
-                    // Sign Up CTA (Clean solid fill, no shadow)
+                    // Become a member (Clean solid fill, no shadow)
                     AnimatedScaleButton(
-                      onPressed: () {
-                        // UI Only — no navigation yet
-                      },
+                      onPressed: () => showBecomeMemberSheet(context),
                       child: Container(
                         width: double.infinity,
-                        height: 52,
+                        height: LoginForm.controlHeight,
                         decoration: BoxDecoration(
                           color: const Color(0xFFFC4E4F),
-                          borderRadius: BorderRadius.circular(12),
+                          borderRadius: BorderRadius.circular(
+                            LoginForm.controlRadius,
+                          ),
                         ),
                         alignment: Alignment.center,
                         child: Text(
-                          'Click here for SignUp',
-                          style: Theme.of(context)
-                              .textTheme
-                              .labelLarge
+                          'Become a member',
+                          style: Theme.of(context).textTheme.labelLarge
                               ?.copyWith(
                                 color: Colors.white,
                                 fontWeight: FontWeight.w600,
@@ -210,21 +201,38 @@ class LoginScreen extends StatelessWidget {
                       textAlign: TextAlign.center,
                       text: TextSpan(
                         style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                              fontSize: 12,
-                              color: AppColors.secondaryText,
-                              height: 1.5,
-                            ),
-                        children: const [
-                          TextSpan(text: 'By continuing, you agree to our\n'),
-                          TextSpan(
-                            text: 'Privacy Policy',
-                            style: TextStyle(
-                              fontWeight: FontWeight.w500,
-                              color: AppColors.primaryText,
+                          fontSize: 12,
+                          color: AppColors.secondaryText,
+                          height: 1.5,
+                        ),
+                        children: [
+                          const TextSpan(
+                            text: 'By continuing, you agree to our\n',
+                          ),
+                          WidgetSpan(
+                            alignment: PlaceholderAlignment.middle,
+                            child: InkWell(
+                              onTap: () => showPrivacyPolicySheet(context),
+                              child: Padding(
+                                padding: const EdgeInsets.symmetric(
+                                  vertical: 8,
+                                ),
+                                child: Text(
+                                  'Privacy Policy',
+                                  style: Theme.of(context).textTheme.bodySmall
+                                      ?.copyWith(
+                                        fontSize: 12,
+                                        fontWeight: FontWeight.w600,
+                                        color: AppColors.primary,
+                                        decoration: TextDecoration.underline,
+                                        decorationColor: AppColors.primary,
+                                      ),
+                                ),
+                              ),
                             ),
                           ),
-                          TextSpan(text: ' & '),
-                          TextSpan(
+                          const TextSpan(text: ' & '),
+                          const TextSpan(
                             text: 'Terms of Service',
                             style: TextStyle(
                               fontWeight: FontWeight.w500,

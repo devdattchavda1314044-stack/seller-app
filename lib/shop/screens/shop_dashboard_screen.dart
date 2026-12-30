@@ -5,6 +5,7 @@ import '../widgets/shop_dashboard_header.dart';
 import '../widgets/shop_bottom_nav_bar.dart';
 import '../widgets/shop_order_list_item.dart';
 import '../models/shop_order_model.dart';
+import '../widgets/promotions/promotion_section.dart';
 import '../widgets/shop_store_status.dart';
 import 'seller_product_list_screen.dart';
 import 'shop_shots_screen.dart';
@@ -50,6 +51,13 @@ class _ShopDashboardScreenState extends State<ShopDashboardScreen> {
     });
   }
 
+  /// Everything shown is in the app itself until there is a backend; what was
+  /// already accepted or rejected stays that way.
+  Future<void> _refresh() async {
+    await Future<void>.delayed(const Duration(milliseconds: 800));
+    if (mounted) setState(() {});
+  }
+
   void _showStoreOffSnackBar() {
     ScaffoldMessenger.of(context).removeCurrentSnackBar();
     ScaffoldMessenger.of(context).showSnackBar(
@@ -83,6 +91,16 @@ class _ShopDashboardScreenState extends State<ShopDashboardScreen> {
   }
 
   Widget _buildDashboardContent() {
+    // Around the fixed header too, so the spinner comes from the very top.
+    return RefreshIndicator(
+      color: AppColors.primary,
+      backgroundColor: Colors.white,
+      onRefresh: _refresh,
+      child: _buildDashboardPage(),
+    );
+  }
+
+  Widget _buildDashboardPage() {
     return Column(
       children: [
         // Fixed header + store status
@@ -99,7 +117,9 @@ class _ShopDashboardScreenState extends State<ShopDashboardScreen> {
             children: [
               CustomScrollView(
                 physics: _storeOpen
-                    ? const BouncingScrollPhysics()
+                    ? const AlwaysScrollableScrollPhysics(
+                        parent: ClampingScrollPhysics(),
+                      )
                     : const NeverScrollableScrollPhysics(),
                 slivers: [
                   // ── TODAY'S BUSINESS (Hero Section) ──
@@ -107,6 +127,14 @@ class _ShopDashboardScreenState extends State<ShopDashboardScreen> {
                     child: Padding(
                       padding: const EdgeInsets.fromLTRB(20, 20, 20, 0),
                       child: _buildBusinessHero(),
+                    ),
+                  ),
+
+                  // ── FESTIVAL PRODUCTS AND BANNERS ──
+                  const SliverToBoxAdapter(
+                    child: Padding(
+                      padding: EdgeInsets.fromLTRB(20, 20, 20, 0),
+                      child: PromotionSection(),
                     ),
                   ),
 

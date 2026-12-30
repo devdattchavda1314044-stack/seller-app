@@ -5,12 +5,15 @@ import '../../core/constants/static_credentials.dart';
 import '../../shop/screens/shop_dashboard_screen.dart';
 import '../../services/screens/services_dashboard_screen.dart';
 import '../../startup/screens/startup_dashboard_screen.dart';
-import '../screens/login_screen.dart'; 
-
-enum LoginMethod { phone, email }
+import '../screens/login_screen.dart';
+import 'login_method_switch.dart';
 
 class LoginForm extends StatefulWidget {
   const LoginForm({super.key});
+
+  /// The same for every text field and button on the login screen.
+  static const double controlHeight = 46;
+  static const double controlRadius = 8;
 
   @override
   State<LoginForm> createState() => _LoginFormState();
@@ -23,9 +26,17 @@ class _LoginFormState extends State<LoginForm>
   bool _isOnPasswordStep = false;
   bool _obscurePassword = true;
 
-  final TextEditingController _inputController = TextEditingController();
+  /// One each, so switching over and back does not lose what was typed.
+  final Map<LoginMethod, TextEditingController> _inputControllers = {
+    for (final LoginMethod method in LoginMethod.values)
+      method: TextEditingController(),
+  };
+  TextEditingController get _inputController =>
+      _inputControllers[_selectedMethod]!;
   final TextEditingController _passwordController = TextEditingController();
-  final FocusNode _inputFocusNode = FocusNode();
+  final Map<LoginMethod, FocusNode> _inputFocusNodes = {
+    for (final LoginMethod method in LoginMethod.values) method: FocusNode(),
+  };
   final FocusNode _passwordFocusNode = FocusNode();
 
   late final AnimationController _slideController;
@@ -35,9 +46,10 @@ class _LoginFormState extends State<LoginForm>
   @override
   void initState() {
     super.initState();
-    _inputController.addListener(_validateStep1);
-    
-    _inputFocusNode.addListener(() => setState(() {}));
+    for (final LoginMethod method in LoginMethod.values) {
+      _inputControllers[method]!.addListener(_validateStep1);
+      _inputFocusNodes[method]!.addListener(() => setState(() {}));
+    }
     _passwordFocusNode.addListener(() => setState(() {}));
 
     _slideController = AnimationController(
@@ -45,28 +57,24 @@ class _LoginFormState extends State<LoginForm>
       duration: const Duration(milliseconds: 300),
     );
 
-    _step1SlideAnim = Tween<Offset>(
-      begin: Offset.zero,
-      end: const Offset(-1.0, 0.0),
-    ).animate(CurvedAnimation(
-      parent: _slideController,
-      curve: Curves.easeInOut,
-    ));
+    _step1SlideAnim =
+        Tween<Offset>(begin: Offset.zero, end: const Offset(-1.0, 0.0)).animate(
+          CurvedAnimation(parent: _slideController, curve: Curves.easeInOut),
+        );
 
-    _step2SlideAnim = Tween<Offset>(
-      begin: const Offset(1.0, 0.0),
-      end: Offset.zero,
-    ).animate(CurvedAnimation(
-      parent: _slideController,
-      curve: Curves.easeInOut,
-    ));
+    _step2SlideAnim =
+        Tween<Offset>(begin: const Offset(1.0, 0.0), end: Offset.zero).animate(
+          CurvedAnimation(parent: _slideController, curve: Curves.easeInOut),
+        );
   }
 
   @override
   void dispose() {
-    _inputController.dispose();
+    for (final LoginMethod method in LoginMethod.values) {
+      _inputControllers[method]!.dispose();
+      _inputFocusNodes[method]!.dispose();
+    }
     _passwordController.dispose();
-    _inputFocusNode.dispose();
     _passwordFocusNode.dispose();
     _slideController.dispose();
     super.dispose();
@@ -82,6 +90,19 @@ class _LoginFormState extends State<LoginForm>
     }
     if (valid != _isStep1Valid) {
       setState(() => _isStep1Valid = valid);
+    }
+  }
+
+  void _onMethodChanged(LoginMethod method) {
+    if (method == _selectedMethod) return;
+    final bool typing = _inputFocusNodes[_selectedMethod]!.hasFocus;
+    setState(() => _selectedMethod = method);
+    _validateStep1();
+    // Keep the keyboard open, for the other field.
+    if (typing) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _inputFocusNodes[method]!.requestFocus();
+      });
     }
   }
 
@@ -129,9 +150,7 @@ class _LoginFormState extends State<LoginForm>
           content: const Text('Login successfully'),
           backgroundColor: const Color(0xFF22C55E),
           behavior: SnackBarBehavior.floating,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(8),
-          ),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
           margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
           duration: const Duration(seconds: 2),
         ),
@@ -150,18 +169,16 @@ class _LoginFormState extends State<LoginForm>
           break;
       }
 
-      Navigator.of(context).pushReplacement(
-        MaterialPageRoute(builder: (_) => nextScreen),
-      );
+      Navigator.of(
+        context,
+      ).pushReplacement(MaterialPageRoute(builder: (_) => nextScreen));
     } else {
       messenger.showSnackBar(
         SnackBar(
           content: const Text('Invalid email/phone or password'),
           backgroundColor: const Color(0xFFEF4444),
           behavior: SnackBarBehavior.floating,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(8),
-          ),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
           margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
           duration: const Duration(seconds: 2),
         ),
@@ -215,7 +232,7 @@ class _LoginFormState extends State<LoginForm>
         // Buttons Area
         ClipRect(
           child: SizedBox(
-            height: 52,
+            height: LoginForm.controlHeight,
             child: Stack(
               children: [
                 // Step 1: Continue button
@@ -237,143 +254,90 @@ class _LoginFormState extends State<LoginForm>
   }
 
   Widget _buildStep1Input() {
-    final isPhone = _selectedMethod == LoginMethod.phone;
-    final isFocused = _inputFocusNode.hasFocus;
-    
+    final isFocused = _inputFocusNodes[_selectedMethod]!.hasFocus;
+
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        // Segmented Control (Clean, flat mobile style)
-        Container(
-          height: 48,
-          padding: const EdgeInsets.all(4),
-          decoration: BoxDecoration(
-            color: const Color(0xFFF3F4F6),
-            borderRadius: BorderRadius.circular(12),
-          ),
-          child: Row(
-            children: [
-              Expanded(
-                child: GestureDetector(
-                  onTap: () {
-                    if (!isPhone) {
-                      setState(() {
-                        _selectedMethod = LoginMethod.phone;
-                        _inputController.clear();
-                        _isStep1Valid = false;
-                      });
-                    }
-                  },
-                  behavior: HitTestBehavior.opaque,
-                  child: Container(
-                    decoration: BoxDecoration(
-                      color: isPhone ? Colors.white : Colors.transparent,
-                      borderRadius: BorderRadius.circular(8),
-                      border: isPhone ? Border.all(color: const Color(0xFFE5E7EB)) : null,
-                    ),
-                    alignment: Alignment.center,
-                    child: Text(
-                      'Phone',
-                      style: TextStyle(
-                        fontFamily: 'Poppins',
-                        fontSize: 14,
-                        fontWeight: isPhone ? FontWeight.w600 : FontWeight.w500,
-                        color: isPhone ? AppColors.primaryText : AppColors.secondaryText,
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-              Expanded(
-                child: GestureDetector(
-                  onTap: () {
-                    if (isPhone) {
-                      setState(() {
-                        _selectedMethod = LoginMethod.email;
-                        _inputController.clear();
-                        _isStep1Valid = false;
-                      });
-                    }
-                  },
-                  behavior: HitTestBehavior.opaque,
-                  child: Container(
-                    decoration: BoxDecoration(
-                      color: !isPhone ? Colors.white : Colors.transparent,
-                      borderRadius: BorderRadius.circular(8),
-                      border: !isPhone ? Border.all(color: const Color(0xFFE5E7EB)) : null,
-                    ),
-                    alignment: Alignment.center,
-                    child: Text(
-                      'Email',
-                      style: TextStyle(
-                        fontFamily: 'Poppins',
-                        fontSize: 14,
-                        fontWeight: !isPhone ? FontWeight.w600 : FontWeight.w500,
-                        color: !isPhone ? AppColors.primaryText : AppColors.secondaryText,
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
+        LoginMethodSwitch(value: _selectedMethod, onChanged: _onMethodChanged),
         const SizedBox(height: 16),
         // Input Field
         Container(
-          height: 52,
+          height: LoginForm.controlHeight,
+          clipBehavior: Clip.antiAlias,
           decoration: BoxDecoration(
             color: Colors.white,
-            borderRadius: BorderRadius.circular(12),
+            borderRadius: BorderRadius.circular(LoginForm.controlRadius),
             border: Border.all(
               color: isFocused ? AppColors.primary : const Color(0xFFE5E7EB),
               width: 1.0,
             ),
           ),
-          child: Row(
-            children: [
-              Padding(
-                padding: const EdgeInsets.only(left: 16.0, right: 12.0),
-                child: Icon(
-                  isPhone ? Icons.phone_outlined : Icons.email_outlined,
-                  color: isFocused ? AppColors.primaryText : AppColors.secondaryText,
-                  size: 20,
+          // The two fields swap places: phone sits on the left, email on the
+          // right.
+          child: AnimatedSwitcher(
+            duration: const Duration(milliseconds: 280),
+            switchInCurve: Curves.easeOutCubic,
+            switchOutCurve: Curves.easeInCubic,
+            transitionBuilder: (child, animation) => SlideTransition(
+              position: Tween<Offset>(
+                begin: Offset(
+                  child.key == const ValueKey(LoginMethod.phone) ? -1 : 1,
+                  0,
                 ),
+                end: Offset.zero,
+              ).animate(animation),
+              child: FadeTransition(opacity: animation, child: child),
+            ),
+            child: _buildInput(_selectedMethod),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildInput(LoginMethod method) {
+    final isPhone = method == LoginMethod.phone;
+    final isFocused = _inputFocusNodes[method]!.hasFocus;
+    return Row(
+      key: ValueKey(method),
+      children: [
+        Padding(
+          padding: const EdgeInsets.only(left: 14.0, right: 10.0),
+          child: Icon(
+            method.icon,
+            color: isFocused ? AppColors.primaryText : AppColors.secondaryText,
+            size: 20,
+          ),
+        ),
+        Expanded(
+          child: TextField(
+            controller: _inputControllers[method],
+            focusNode: _inputFocusNodes[method],
+            keyboardType: isPhone
+                ? TextInputType.phone
+                : TextInputType.emailAddress,
+            maxLength: isPhone ? 10 : null,
+            inputFormatters: isPhone
+                ? [FilteringTextInputFormatter.digitsOnly]
+                : null,
+            style: Theme.of(
+              context,
+            ).textTheme.bodyLarge?.copyWith(fontWeight: FontWeight.w500),
+            decoration: InputDecoration(
+              hintText: isPhone ? 'Enter mobile number' : 'Enter email address',
+              hintStyle: TextStyle(
+                color: AppColors.secondaryText.withValues(alpha: 0.8),
+                fontSize: 14,
               ),
-              Expanded(
-                child: TextField(
-                  key: ValueKey(_selectedMethod),
-                  controller: _inputController,
-                  focusNode: _inputFocusNode,
-                  keyboardType: isPhone
-                      ? TextInputType.phone
-                      : TextInputType.emailAddress,
-                  maxLength: isPhone ? 10 : null,
-                  inputFormatters: isPhone
-                      ? [FilteringTextInputFormatter.digitsOnly]
-                      : null,
-                  style: Theme.of(context).textTheme.bodyLarge?.copyWith(
-                        fontWeight: FontWeight.w500,
-                      ),
-                  decoration: InputDecoration(
-                    hintText: isPhone
-                        ? 'Enter mobile number'
-                        : 'Enter email address',
-                    hintStyle: TextStyle(
-                      color: AppColors.secondaryText.withValues(alpha: 0.8),
-                      fontSize: 14,
-                    ),
-                    border: InputBorder.none,
-                    enabledBorder: InputBorder.none,
-                    focusedBorder: InputBorder.none,
-                    counterText: '',
-                    contentPadding: const EdgeInsets.only(right: 16, bottom: 2),
-                    isDense: true,
-                  ),
-                ),
-              ),
-            ],
+              border: InputBorder.none,
+              enabledBorder: InputBorder.none,
+              focusedBorder: InputBorder.none,
+              counterText: '',
+              contentPadding: const EdgeInsets.only(right: 16, bottom: 2),
+              isDense: true,
+            ),
           ),
         ),
       ],
@@ -382,12 +346,12 @@ class _LoginFormState extends State<LoginForm>
 
   Widget _buildPasswordInput() {
     final isFocused = _passwordFocusNode.hasFocus;
-    
+
     return Container(
-      height: 52,
+      height: LoginForm.controlHeight,
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(LoginForm.controlRadius),
         border: Border.all(
           color: isFocused ? AppColors.primary : const Color(0xFFE5E7EB),
           width: 1.0,
@@ -399,7 +363,9 @@ class _LoginFormState extends State<LoginForm>
             padding: const EdgeInsets.only(left: 16.0, right: 12.0),
             child: Icon(
               Icons.lock_outline_rounded,
-              color: isFocused ? AppColors.primaryText : AppColors.secondaryText,
+              color: isFocused
+                  ? AppColors.primaryText
+                  : AppColors.secondaryText,
               size: 20,
             ),
           ),
@@ -410,9 +376,9 @@ class _LoginFormState extends State<LoginForm>
               obscureText: _obscurePassword,
               keyboardType: TextInputType.visiblePassword,
               style: Theme.of(context).textTheme.bodyLarge?.copyWith(
-                    fontWeight: FontWeight.w500,
-                    letterSpacing: _obscurePassword ? 2.0 : null,
-                  ),
+                fontWeight: FontWeight.w500,
+                letterSpacing: _obscurePassword ? 2.0 : null,
+              ),
               decoration: InputDecoration(
                 hintText: 'Enter password',
                 hintStyle: TextStyle(
@@ -456,19 +422,19 @@ class _LoginFormState extends State<LoginForm>
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 200),
         width: double.infinity,
-        height: 52,
+        height: LoginForm.controlHeight,
         decoration: BoxDecoration(
           color: _isStep1Valid ? AppColors.primary : const Color(0xFFF3F4F6),
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(LoginForm.controlRadius),
         ),
         alignment: Alignment.center,
         child: Text(
           'Continue',
           style: Theme.of(context).textTheme.labelLarge?.copyWith(
-                color: _isStep1Valid ? Colors.white : AppColors.secondaryText,
-                fontWeight: FontWeight.w600,
-                letterSpacing: 0.2,
-              ),
+            color: _isStep1Valid ? Colors.white : AppColors.secondaryText,
+            fontWeight: FontWeight.w600,
+            letterSpacing: 0.2,
+          ),
         ),
       ),
     );
@@ -477,26 +443,29 @@ class _LoginFormState extends State<LoginForm>
   Widget _buildBackLoginButtons() {
     return SizedBox(
       width: double.infinity,
-      height: 52,
+      height: LoginForm.controlHeight,
       child: Row(
         children: [
           Expanded(
             child: AnimatedScaleButton(
               onPressed: _onBack,
               child: Container(
-                height: 52,
+                height: LoginForm.controlHeight,
                 decoration: BoxDecoration(
                   color: Colors.white,
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: const Color(0xFFE5E7EB), width: 1.0),
+                  borderRadius: BorderRadius.circular(LoginForm.controlRadius),
+                  border: Border.all(
+                    color: const Color(0xFFE5E7EB),
+                    width: 1.0,
+                  ),
                 ),
                 alignment: Alignment.center,
                 child: Text(
                   'Back',
                   style: Theme.of(context).textTheme.labelLarge?.copyWith(
-                        color: AppColors.primaryText,
-                        fontWeight: FontWeight.w600,
-                      ),
+                    color: AppColors.primaryText,
+                    fontWeight: FontWeight.w600,
+                  ),
                 ),
               ),
             ),
@@ -506,19 +475,19 @@ class _LoginFormState extends State<LoginForm>
             child: AnimatedScaleButton(
               onPressed: _onLogin,
               child: Container(
-                height: 52,
+                height: LoginForm.controlHeight,
                 decoration: BoxDecoration(
                   color: AppColors.primary,
-                  borderRadius: BorderRadius.circular(12),
+                  borderRadius: BorderRadius.circular(LoginForm.controlRadius),
                 ),
                 alignment: Alignment.center,
                 child: Text(
                   'Login',
                   style: Theme.of(context).textTheme.labelLarge?.copyWith(
-                        color: Colors.white,
-                        fontWeight: FontWeight.w600,
-                        letterSpacing: 0.2,
-                      ),
+                    color: Colors.white,
+                    fontWeight: FontWeight.w600,
+                    letterSpacing: 0.2,
+                  ),
                 ),
               ),
             ),
